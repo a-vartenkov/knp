@@ -108,13 +108,17 @@ size_t CsvContent::get_column_index(const std::string &col) const
 template <class V>
 V CsvContent::get_value(size_t row, const std::string &col) const
 {
-    return values_[get_row_index(row)][get_column_index(col)];
+    auto iter = header_index_.find(col);
+    if (iter == header_index_.end()) throw std::runtime_error("Cannot find column " + col);
+    return values_[row][header_index_.find(col)->second];
 }
 
 
 template <>
 int CsvContent::get_value<int>(size_t row, const std::string &col) const
 {
-    return std::stoi(values_[get_row_index(row)][get_column_index(col)]);
+    auto iter = header_index_.find(col);
+    if (iter == header_index_.end()) throw std::runtime_error("Cannot find column " + col);
+    return std::stoi(values_[row][header_index_.find(col)->second]);
 }
 }  // namespace knp::framework::sonata
