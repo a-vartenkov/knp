@@ -89,7 +89,7 @@ __global__ void calculate_synaptic_impact<ResourceSynapseType>(
 template <class DeltaLikeSynapse>
 __global__ void calculate_impacts_per_spike(
     const device_lib::CUDAVectorMutableView<typename CUDAProjection<DeltaLikeSynapse>::Synapse> synapses,
-    device_lib::CUDAVectorView<SpikeIndex> spike_ids, device_lib::IndexView index,
+    CudaStream_t stream, device_lib::CUDAVectorView<SpikeIndex> spike_ids, device_lib::IndexView index,
     device_lib::CUDAVectorView<device_lib::LongIndex> start_offsets, StepIndex current_step, BitDelayBufferView buffer)
 {
     const size_t i = blockIdx.x * blockDim.x + threadIdx.x;  // Spike index.
@@ -100,7 +100,7 @@ __global__ void calculate_impacts_per_spike(
     const device_lib::LongIndex size = index.offsets_ptr_[neuron_id + 1] - index.offsets_ptr_[neuron_id];
     const auto [num_blocks, num_threads] = device_lib::get_blocks_config(size);
     calculate_synaptic_impact<DeltaLikeSynapse>
-        <<<num_blocks, num_threads>>>(synapses, index.indices_ptr_ + start, size, current_step, buffer);
+        <<<num_blocks, num_threads, 0, stream>>>(synapses, index.indices_ptr_ + start, size, current_step, buffer);
 }
 
 
@@ -135,8 +135,8 @@ void CUDAProjectionBase<knp::synapse_traits::DeltaSynapse>::form_message(StepInd
     call_and_check(cudaMemset(counter_buffer_.data(), 0, sizeof(device_lib::LongIndex)));
     auto [num_blocks, num_threads] = device_lib::get_blocks_config(synapses_.size());
     buffered_spikes_to_impacts<Synapse>
-    <<<num_blocks, num_threads>>>(synapses_.view(), impact_buffer_.view(), current_step, counter_buffer_.data(),
-                                  message_impacts_buf_.data());
+    <<<num_blocks, num_threads, 0, stream_.get()>>>(synapses_.view(), impact_buffer_.view(), current_step,
+                                                    counter_buffer_.data(), message_impacts_buf_.data());
     const auto counter_cpu = counter_buffer_.copy_at(0);
     message_impacts_buf_.set_size(counter_cpu);
 
@@ -160,8 +160,8 @@ void CUDAProjectionBase<knp::synapse_traits::SynapticResourceSTDPDeltaSynapse>::
     call_and_check(cudaMemset(counter_buffer_.data(), 0, sizeof(device_lib::LongIndex)));
     auto [num_blocks, num_threads] = device_lib::get_blocks_config(synapses_.size());
     buffered_spikes_to_impacts<Synapse>
-        <<<num_blocks, num_threads>>>(synapses_.view(), impact_buffer_.view(), current_step, counter_buffer_.data(),
-                                      message_impacts_buf_.data());
+        <<<num_blocks, num_threads, 0, stream_.get()>>>(synapses_.view(), impact_buffer_.view(), current_step,
+                                                        counter_buffer_.data(), message_impacts_buf_.data());
     const auto counter_cpu = counter_buffer_.copy_at(0);
     message_impacts_buf_.set_size(counter_cpu);
 
@@ -200,12 +200,10 @@ __host__ void CUDABackendImpl::calculate_projection(
                 device_lib::CUDAVectorView<SpikeIndex>{msg_data_pointer_cpu, data_size}, neuron_scan_buffer_,
                 projection.temporary_scan_buffer_);
 
-            calculate_impacts_per_spike<Synapse><<<num_blocks, num_threads>>>(
-                projection.synapses_.mut_view(),
+            calculate_impacts_per_spike<Synapse><<<num_blocks, num_threads, 0, projection.stream_.get()>>>(
+                projection.synapses_.mut_view(), projection.stream_.get(),
                 device_lib::CUDAVectorView<SpikeIndex>{msg_data_pointer_cpu, data_size}, projection.index_.view(),
                 neuron_scan_buffer_.view(), step_n, projection.impact_buffer_.view());
-
-            // cudaDeviceSynchronize();
         }
     }
     // Make synaptic impact message from the impacts calculated above and store it inside an internal buffer.
@@ -236,11 +234,10 @@ __host__ void CUDABackendImpl::calculate_projection(
                 device_lib::CUDAVectorView<SpikeIndex>{msg_data_pointer_cpu, data_size},
                 neuron_scan_buffer_, projection.temporary_scan_buffer_);
 
-            calculate_impacts_per_spike<Synapse><<<num_blocks, num_threads>>>(
-                projection.synapses_.mut_view(),
+            calculate_impacts_per_spike<Synapse><<<num_blocks, num_threads, 0, projection.stream_.get()>>>(
+                projection.synapses_.mut_view(), projection.stream_.get(),
                 device_lib::CUDAVectorView<SpikeIndex>{msg_data_pointer_cpu, data_size}, projection.index_.view(),
                 neuron_scan_buffer_.view(), step_n, projection.impact_buffer_.view());
-            // cudaDeviceSynchronize();
         }
     }
     // Make synaptic impact message from the impacts calculated above and store it inside an internal buffer.

@@ -254,14 +254,6 @@ TEST(CudaVectorSuite, VectorPushBack)
     std::cout << "Has success" << std::endl;
     ASSERT_EQ(cuda_vec.size(), 3);
     ASSERT_GE(cuda_vec.capacity(), 3);
-//    std::vector<unsigned long long> exp_results{1, 2, 3};
-//    knp_cuda::device_lib::CUDAVector<unsigned long long> res(exp_results.data(), exp_results.size());
-//    // ASSERT_EQ(cuda_vec, exp_results);
-//    ASSERT_EQ(cuda_vec.copy_at(0), 1);
-//    ASSERT_EQ(cuda_vec.copy_at(1), 2);
-//    ASSERT_EQ(cuda_vec.copy_at(2), 3);
-//    ASSERT_EQ(cuda_vec, res);
-//    ASSERT_EQ(cudaGetLastError(), cudaSuccess);
 }
 
 
@@ -284,12 +276,15 @@ TEST(CudaVectorSuite, CUDAVectorConstruct)
     namespace knp_cuda = knp::backends::gpu::cuda;
     cudaDeviceReset();
 
-    knp_cuda::device_lib::CUDAVector<uint64_t> cuda_vec_1;
-    knp_cuda::device_lib::CUDAVector<uint64_t> cuda_vec_2(10);
+    knp_cuda::device_lib::CUDAVector<unsigned long long> cuda_vec_1;
+    knp_cuda::device_lib::CUDAVector<unsigned long long> cuda_vec_2(10);
 
     ASSERT_EQ(cuda_vec_1.size(), 0);
     ASSERT_EQ(cuda_vec_2.size(), 10);
     ASSERT_EQ(cudaGetLastError(), cudaSuccess);
 }
+
+
+REGISTER_CUDA_VECTOR_TYPE(unsigned long long);
 
 }  // namespace knp::testing

@@ -31,6 +31,7 @@
 #include <vector>
 
 #include "cuda_bus/synaptic_impact_message.cuh"
+#include "cuda_lib/unique.cuh"
 #include "cuda_lib/value_index.cuh"
 #include "cuda_lib/vector.cuh"
 #include "delay_buffer.cuh"
@@ -79,6 +80,7 @@ struct CUDAProjectionBase
           postsynaptic_uid_(projection.get_postsynaptic()),
           is_locked_(projection.is_locked())
     {
+        stream_ = device_lib::make_cuda_stream();
         constexpr int data_index = core::SynapseElementAccess::synapse_data;
         constexpr int source_id_index = core::SynapseElementAccess::source_neuron_id;
         constexpr int target_id_index = core::SynapseElementAccess::target_neuron_id;
@@ -169,6 +171,11 @@ struct CUDAProjectionBase
       * @brief Neuron scan buffer.
       */
       device_lib::CUDAVector<uint8_t> temporary_scan_buffer_;
+
+      /**
+       * @brief CUDA stream.
+       */
+      device_lib::CudaStream stream_;
 };
 
 
